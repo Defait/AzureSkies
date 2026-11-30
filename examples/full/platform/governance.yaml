@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../../schemas/platform-governance.schema.json
+apiVersion: azureskies/v1
+kind: PlatformGovernance
+parentManagementGroupId: /providers/Microsoft.Management/managementGroups/00000000-0000-0000-0000-000000000000
+prefix: fabrikam

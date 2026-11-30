@@ -1,0 +1,18 @@
+# Terraform and OpenTofu
+.terraform/
+.terraform-*/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+# Lock files are committed for layers (root modules), not for reusable modules.
+modules/**/.terraform.lock.hcl
+
+# Local
+build/
+.tools/
+.venv/
+__pycache__/
+*.egg-info/
+.claude/settings.local.json

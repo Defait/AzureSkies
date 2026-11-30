@@ -1,0 +1,81 @@
+# Reusable: applies one run, after approval on the `apply` environment.
+name: tenant-apply
+
+on:
+  workflow_call:
+    inputs:
+      framework-repository:
+        required: true
+        type: string
+      framework-ref:
+        required: true
+        type: string
+      run:
+        required: true
+        type: string
+      allow:
+        description: JSON array of protected addresses this apply may destroy.
+        required: false
+        type: string
+        default: "[]"
+    secrets:
+      framework-token:
+        description: Read access to the framework repository, if it is private.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: apply
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: azureskies-apply-${{ inputs.run }}
+      cancel-in-progress: false
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_CLIENT_ID: ${{ vars.AZURE_APPLY_CLIENT_ID }}
+      # Passed as variables, never written into a script.
+      RUN_ID: ${{ inputs.run }}
+      ALLOW: ${{ inputs.allow }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tenant
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.framework-repository }}
+          ref: ${{ inputs.framework-ref }}
+          token: ${{ secrets.framework-token || github.token }}
+          path: framework
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install -r framework/requirements.txt
+
+      - id: pinned
+        run: echo "terraform=$(cat framework/.terraform-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.pinned.outputs.terraform }}
+          terraform_wrapper: false
+
+      - working-directory: framework
+        run: |
+          arguments=()
+          addresses=$(jq -r '.[]' <<< "$ALLOW")
+          while IFS= read -r address; do
+            if [ -n "$address" ]; then arguments+=(--allow "$address"); fi
+          done <<< "$addresses"
+          python -m azs apply ../tenant --run "$RUN_ID" "${arguments[@]}"

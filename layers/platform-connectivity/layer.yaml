@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../schemas/layer.schema.json
+apiVersion: azureskies/v1
+kind: Layer
+name: platform-connectivity
+description: Connectivity hubs, firewall and private DNS zones.
+implemented: false # true once it creates resources; until then it is never applied
+scope: tenant
+needs: [platform-management]
+publishes: [regions, privateDns, reservedAddressSpaces, permissions]
+# A tenant switches this layer on by having this file.
+config: platform/connectivity.yaml

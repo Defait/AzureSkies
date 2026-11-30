@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlatformGovernance",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "parentManagementGroupId", "prefix"],
+  "properties": {
+    "apiVersion": { "const": "azureskies/v1" },
+    "kind": { "const": "PlatformGovernance" },
+    "parentManagementGroupId": { "type": "string", "format": "azure-management-group-id" },
+    "prefix": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,8}[a-z0-9]$",
+      "description": "2 to 10 lowercase letters, digits or hyphens, starting with a letter."
+    }
+  }
+}

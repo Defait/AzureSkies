@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../schemas/layer.schema.json
+apiVersion: azureskies/v1
+kind: Layer
+name: landing-zone
+description: One subscription with its network, access and budget.
+implemented: false # true once it creates resources; until then it is never applied
+scope: landing-zone
+needs: [platform-management, platform-connectivity, platform-governance]
+publishes: []

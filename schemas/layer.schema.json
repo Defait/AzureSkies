@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Layer",
+  "description": "How a framework layer fits with the others.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "name", "description", "implemented", "scope", "needs", "publishes"],
+  "properties": {
+    "apiVersion": { "const": "azureskies/v1" },
+    "kind": { "const": "Layer" },
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Matches the folder name." },
+    "description": { "type": "string" },
+    "implemented": { "type": "boolean", "description": "false: creates nothing and is never applied." },
+    "scope": { "enum": ["tenant", "landing-zone", "access-contract"] },
+    "needs": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+    "publishes": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+    "config": { "type": "string", "pattern": "^platform/[a-z-]+\\.yaml$", "description": "A file under platform/." },
+    "manual": { "type": "boolean" }
+  }
+}

@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/{{frameworkRepository}}/v{{frameworkVersion}}/schemas/platform-governance.schema.json
+apiVersion: azureskies/v1
+kind: PlatformGovernance
+# Policy applies to everything below this group. Choose it deliberately.
+parentManagementGroupId: "{{unknown}}"
+prefix: "{{name}}" # 2 to 10 characters

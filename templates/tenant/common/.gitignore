@@ -1,0 +1,3 @@
+build/
+.azureskies/
+.claude/settings.local.json

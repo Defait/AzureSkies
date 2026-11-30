@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/{{frameworkRepository}}/v{{frameworkVersion}}/schemas/tenant.schema.json
+apiVersion: azureskies/v1
+kind: Tenant
+name: "{{name}}"
+tenantId: "{{tenantId}}"
+frameworkVersion: "{{frameworkVersion}}"
+regions: ["{{region}}"]
+state:
+  subscriptionId: "{{unknown}}"
+  resourceGroup: rg-azureskies-state
+  storageAccount: "{{unknown}}" # must be unique across Azure
+tags:
+  ManagedBy: azureskies

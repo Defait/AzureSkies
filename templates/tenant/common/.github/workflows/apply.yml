@@ -1,0 +1,33 @@
+# Applies one run. Create the `apply` environment with required reviewers first:
+# GitHub creates a missing environment with no protection at all.
+name: apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: A run ID from `azs runs`
+        required: true
+        type: string
+      allow:
+        description: JSON array of protected addresses this apply may destroy
+        required: false
+        type: string
+        default: "[]"
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    permissions:
+      contents: read
+      id-token: write
+    uses: "{{frameworkRepository}}/.github/workflows/tenant-apply.yml@v{{frameworkVersion}}"
+    with:
+      framework-repository: "{{frameworkRepository}}"
+      framework-ref: "v{{frameworkVersion}}"
+      run: ${{ inputs.run }}
+      allow: ${{ inputs.allow }}
+    secrets:
+      framework-token: ${{ secrets.FRAMEWORK_TOKEN }}

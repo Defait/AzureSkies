@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../schemas/blueprint.schema.json
+# Facts below were read from the upstream repository at `ref`.
+apiVersion: azureskies/v1
+kind: Blueprint
+name: agent-spoke
+description: One team's agents, using models through the AI gateway.
+requires:
+  minAddressSpace: /21 # upstream's default size; smaller layouts are untested
+  privateDnsZones:
+    - privatelink.cognitiveservices.azure.com
+    - privatelink.openai.azure.com
+    - privatelink.services.ai.azure.com
+    - privatelink.search.windows.net
+    - privatelink.documents.azure.com
+    - privatelink.blob.core.windows.net
+    - privatelink.vaultcore.azure.net
+    - privatelink.azconfig.io
+    - privatelink.{region}.azurecontainerapps.io
+    - privatelink.azurecr.io
+workload:
+  implemented: false # ticket 07
+  source: https://github.com/Azure/agent-landing-zone
+  ref: 0a657358ff6222b1e6301b6f3df19c089ec1019f
+  version: v7.5.23
+  stacks: [infra/terraform]

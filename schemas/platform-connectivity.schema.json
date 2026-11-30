@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlatformConnectivity",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "subscriptionId", "hubs"],
+  "properties": {
+    "apiVersion": { "const": "azureskies/v1" },
+    "kind": { "const": "PlatformConnectivity" },
+    "subscriptionId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+      "description": "Subscription ID, a GUID."
+    },
+    "hubs": {
+      "type": "object",
+      "description": "One connectivity hub per region.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["addressSpace", "firewallSku"],
+        "properties": {
+          "addressSpace": { "type": "string", "format": "ipv4-network" },
+          "firewallSku": { "enum": ["Basic", "Standard", "Premium"] }
+        }
+      }
+    }
+  }
+}

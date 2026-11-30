@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LandingZone",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "name", "blueprint", "environment", "region", "managementGroup", "subscription", "network", "owners"],
+  "properties": {
+    "apiVersion": { "const": "azureskies/v1" },
+    "kind": { "const": "LandingZone" },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,38}[a-z0-9]$",
+      "description": "2 to 40 lowercase letters, digits or hyphens, starting with a letter. Matches the file name."
+    },
+    "blueprint": { "type": "string", "description": "A folder name under the framework's blueprints/." },
+    "environment": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,9}$",
+      "description": "Up to 10 lowercase letters or digits, such as dev or prod."
+    },
+    "region": { "type": "string", "description": "Must be listed in tenant.yaml and in the platform contract." },
+    "managementGroup": { "type": "string", "description": "A key of the platform contract's managementGroups." },
+    "subscription": {
+      "type": "object",
+      "description": "Exactly one of existingId or create.",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "existingId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+          "description": "Subscription ID, a GUID."
+        },
+        "create": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["billingScope"],
+          "properties": { "billingScope": { "type": "string", "minLength": 1 } }
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["addressSpace"],
+      "properties": { "addressSpace": { "type": "string", "format": "ipv4-network" } }
+    },
+    "owners": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+        "description": "Object ID of an Entra group, a GUID."
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["monthlyAmount", "alertEmails"],
+      "properties": {
+        "monthlyAmount": { "type": "number", "exclusiveMinimum": 0 },
+        "alertEmails": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^[^@\\s]+@[^@\\s]+$", "description": "An email address." }
+        }
+      }
+    },
+    "tags": { "type": "object", "additionalProperties": { "type": "string" } }
+  }
+}

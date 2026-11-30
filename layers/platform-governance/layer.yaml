@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../schemas/layer.schema.json
+apiVersion: azureskies/v1
+kind: Layer
+name: platform-governance
+description: Management group hierarchy and policy.
+implemented: false # true once it creates resources; until then it is never applied
+scope: tenant
+needs: [platform-management, platform-connectivity]
+publishes: [managementGroups]
+# A tenant switches this layer on by having this file.
+config: platform/governance.yaml

@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../schemas/tenant.schema.json
+# An example tenant whose whole platform the framework owns, with the AI
+# gateway and one agent spoke. Every ID here is a placeholder.
+apiVersion: azureskies/v1
+kind: Tenant
+name: fabrikam
+tenantId: 00000000-0000-0000-0000-000000000000
+frameworkVersion: 0.1.0
+regions: [swedencentral]
+state:
+  subscriptionId: 00000000-0000-0000-0000-0000000000cc
+  resourceGroup: rg-azureskies-state
+  storageAccount: stfabrikamtfstate
+tags:
+  ManagedBy: azureskies

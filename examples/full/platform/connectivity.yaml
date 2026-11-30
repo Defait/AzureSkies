@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../schemas/platform-connectivity.schema.json
+apiVersion: azureskies/v1
+kind: PlatformConnectivity
+subscriptionId: 00000000-0000-0000-0000-0000000000aa
+hubs:
+  swedencentral:
+    addressSpace: 10.0.0.0/16
+    firewallSku: Standard

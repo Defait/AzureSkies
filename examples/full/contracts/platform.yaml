@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../../schemas/platform-contract.schema.json
+# In a real full-platform tenant the platform layers publish this file (ticket 05).
+# It is written by hand here to stand in for that.
+apiVersion: azureskies/v1
+kind: PlatformContract
+tenantId: 00000000-0000-0000-0000-000000000000
+managementGroups:
+  corp: /providers/Microsoft.Management/managementGroups/fabrikam-corp
+regions:
+  swedencentral:
+    hubVnetId: /subscriptions/00000000-0000-0000-0000-0000000000aa/resourceGroups/rg-hub/providers/Microsoft.Network/virtualNetworks/vnet-hub
+    egressNextHopIp: 10.0.0.4
+    dnsServers: [10.0.0.4]
+privateDns:
+  recordsCreatedBy: policy
+  resourceGroupId: /subscriptions/00000000-0000-0000-0000-0000000000aa/resourceGroups/rg-dns
+logAnalyticsWorkspaceId: /subscriptions/00000000-0000-0000-0000-0000000000bb/resourceGroups/rg-management/providers/Microsoft.OperationalInsights/workspaces/law-platform
+reservedAddressSpaces: [10.0.0.0/16]
+permissions:
+  canWriteToHub: true

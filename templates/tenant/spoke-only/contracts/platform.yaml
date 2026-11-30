@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/{{frameworkRepository}}/v{{frameworkVersion}}/schemas/platform-contract.schema.json
+apiVersion: azureskies/v1
+# What we need to know about the platform someone else runs. Ask its owners, and
+# never guess a value.
+kind: PlatformContract
+tenantId: "{{tenantId}}"
+managementGroups:
+  corp: "{{unknown}}" # /providers/Microsoft.Management/managementGroups/<name>
+regions:
+  "{{region}}":
+    hubVnetId: "{{unknown}}"
+    egressNextHopIp: "{{unknown}}" # firewall or appliance private IP
+    dnsServers: []
+privateDns:
+  recordsCreatedBy: policy # or: deployment
+  resourceGroupId: "{{unknown}}" # holds the privatelink.* zones
+logAnalyticsWorkspaceId: "{{unknown}}"
+reservedAddressSpaces:
+  - "{{unknown}}" # the hub, then every other range already in use
+permissions:
+  canWriteToHub: false

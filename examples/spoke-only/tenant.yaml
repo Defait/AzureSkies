@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../schemas/tenant.schema.json
+# An example tenant that adds landing zones to a platform someone else runs.
+# Every ID here is a placeholder.
+apiVersion: azureskies/v1
+kind: Tenant
+name: contoso
+tenantId: 00000000-0000-0000-0000-000000000000
+frameworkVersion: 0.1.0
+regions: [swedencentral]
+tags:
+  ManagedBy: azureskies
+state:
+  subscriptionId: 00000000-0000-0000-0000-0000000000cc
+  resourceGroup: rg-azureskies-state
+  storageAccount: stcontosotfstate

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlatformContract",
+  "description": "The facts about the platform that landing zones rely on. Keep in step with modules/platform-contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "tenantId", "managementGroups", "regions", "privateDns", "logAnalyticsWorkspaceId"],
+  "properties": {
+    "apiVersion": { "const": "azureskies/v1" },
+    "kind": { "const": "PlatformContract" },
+    "tenantId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+      "description": "Entra tenant ID, a GUID."
+    },
+    "managementGroups": {
+      "type": "object",
+      "description": "Names landing zones use, mapped to management group resource IDs.",
+      "additionalProperties": { "type": "string", "format": "azure-management-group-id" }
+    },
+    "regions": {
+      "type": "object",
+      "description": "Connectivity hub facts per Azure region.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hubVnetId", "egressNextHopIp"],
+        "properties": {
+          "hubVnetId": { "type": "string", "format": "azure-vnet-id" },
+          "egressNextHopIp": { "type": "string", "format": "ipv4", "description": "Firewall or appliance for default egress." },
+          "dnsServers": { "type": "array", "items": { "type": "string", "format": "ipv4" } }
+        }
+      }
+    },
+    "privateDns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recordsCreatedBy"],
+      "properties": {
+        "recordsCreatedBy": {
+          "enum": ["policy", "deployment"],
+          "description": "policy: Azure Policy creates private endpoint DNS records. deployment: the workload does."
+        },
+        "resourceGroupId": { "type": "string", "format": "azure-resource-group-id", "description": "Resource group holding the shared zones." },
+        "zoneIds": {
+          "type": "object",
+          "description": "Zones kept elsewhere, keyed by zone name. Wins over resourceGroupId.",
+          "additionalProperties": { "type": "string", "format": "azure-private-dns-zone-id" }
+        }
+      }
+    },
+    "logAnalyticsWorkspaceId": { "type": "string", "format": "azure-log-analytics-id" },
+    "reservedAddressSpaces": {
+      "type": "array",
+      "description": "Ranges already in use that landing zones must not overlap: the hub, existing spokes, on-premises.",
+      "items": { "type": "string", "format": "ipv4-network" }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "canWriteToHub": { "type": "boolean", "description": "Defaults to false." }
+      }
+    }
+  }
+}

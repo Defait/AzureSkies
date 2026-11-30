@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../schemas/layer.schema.json
+apiVersion: azureskies/v1
+kind: Layer
+name: access-contract
+description: One consumer's access to the AI gateway.
+implemented: false # true once it creates resources; until then it is never applied
+scope: access-contract
+needs: []
+publishes: []

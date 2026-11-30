@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/{{frameworkRepository}}/v{{frameworkVersion}}/schemas/platform-connectivity.schema.json
+apiVersion: azureskies/v1
+kind: PlatformConnectivity
+subscriptionId: "{{unknown}}"
+hubs:
+  "{{region}}":
+    addressSpace: "{{unknown}}" # such as 10.0.0.0/16
+    firewallSku: Standard # Basic, Standard or Premium

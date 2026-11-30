@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/{{frameworkRepository}}/v{{frameworkVersion}}/schemas/platform-management.schema.json
+apiVersion: azureskies/v1
+kind: PlatformManagement
+subscriptionId: "{{unknown}}"
+region: "{{region}}"
+logRetentionDays: 90

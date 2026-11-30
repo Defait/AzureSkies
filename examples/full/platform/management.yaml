@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=../../../schemas/platform-management.schema.json
+apiVersion: azureskies/v1
+kind: PlatformManagement
+subscriptionId: 00000000-0000-0000-0000-0000000000bb
+region: swedencentral
+logRetentionDays: 90

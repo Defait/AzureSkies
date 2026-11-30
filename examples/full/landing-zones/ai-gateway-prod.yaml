@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../../schemas/landing-zone.schema.json
+apiVersion: azureskies/v1
+kind: LandingZone
+name: ai-gateway-prod
+blueprint: ai-gateway
+environment: prod
+region: swedencentral
+managementGroup: corp
+subscription:
+  existingId: 00000000-0000-0000-0000-000000000301
+network:
+  addressSpace: 10.30.0.0/22
+owners:
+  - 00000000-0000-0000-0000-000000000201
+budget:
+  monthlyAmount: 5000
+  alertEmails: [platform@example.com]

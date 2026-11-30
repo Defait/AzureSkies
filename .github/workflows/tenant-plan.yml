@@ -1,0 +1,103 @@
+# Reusable: a tenant repository calls this on pull requests.
+name: tenant-plan
+
+on:
+  workflow_call:
+    inputs:
+      framework-repository:
+        required: true
+        type: string
+      framework-ref:
+        required: true
+        type: string
+    secrets:
+      framework-token:
+        description: Read access to the framework repository, if it is private.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      runs: ${{ steps.list.outputs.runs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tenant
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.framework-repository }}
+          ref: ${{ inputs.framework-ref }}
+          token: ${{ secrets.framework-token || github.token }}
+          path: framework
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install -r framework/requirements.txt
+
+      - run: python -m azs validate ../tenant
+        working-directory: framework
+
+      # Skeleton layers are never listed, so nothing is planned until one is implemented.
+      - id: list
+        working-directory: framework
+        run: |
+          python -m azs runs ../tenant --json > "$RUNNER_TEMP/runs.json"
+          ready=$(jq -c '[.runs[] | select(.implemented and (.manual | not) and .blocked == "") | .id]' "$RUNNER_TEMP/runs.json")
+          echo "runs=$ready" >> "$GITHUB_OUTPUT"
+
+  plan:
+    needs: prepare
+    if: needs.prepare.outputs.runs != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.prepare.outputs.runs) }}
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+      RUN_ID: ${{ matrix.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tenant
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.framework-repository }}
+          ref: ${{ inputs.framework-ref }}
+          token: ${{ secrets.framework-token || github.token }}
+          path: framework
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install -r framework/requirements.txt
+
+      - id: pinned
+        run: echo "terraform=$(cat framework/.terraform-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.pinned.outputs.terraform }}
+          terraform_wrapper: false
+
+      # Fails if the plan destroys a protected resource.
+      - run: python -m azs plan ../tenant --run "$RUN_ID"
+        working-directory: framework

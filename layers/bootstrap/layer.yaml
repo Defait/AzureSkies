@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../schemas/layer.schema.json
+apiVersion: azureskies/v1
+kind: Layer
+name: bootstrap
+description: Remote state storage, deployment identities and GitHub sign-in.
+implemented: false # true once it creates resources; until then it is never applied
+scope: tenant
+needs: []
+publishes: []
+manual: true # run by a person once, not by the pipeline

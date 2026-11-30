@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../schemas/blueprint.schema.json
+apiVersion: azureskies/v1
+kind: Blueprint
+name: corp-app
+description: The plain application landing zone, with no workload deployed into it.
+requires:
+  minAddressSpace: /28
+  privateDnsZones: []

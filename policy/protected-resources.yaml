@@ -1,0 +1,35 @@
+# A plan that deletes or replaces one of these fails `azs check-plan`, because
+# losing it loses data or breaks everything that depends on it. A person can
+# allow a specific address.
+
+# Terraform resource types
+terraform:
+  - azurerm_management_group
+  - azurerm_subscription
+  - azurerm_virtual_network
+  - azurerm_virtual_network_peering
+  - azurerm_firewall
+  - azurerm_private_dns_zone
+  - azurerm_log_analytics_workspace
+  - azurerm_key_vault
+  - azurerm_storage_account
+  - azurerm_storage_container
+  - azurerm_api_management
+  - azurerm_cognitive_account
+  - azurerm_cosmosdb_account
+
+# ARM types, for azapi_resource, which the Azure Verified Modules mostly use
+arm:
+  - Microsoft.Management/managementGroups
+  - Microsoft.Subscription/aliases
+  - Microsoft.Network/virtualNetworks
+  - Microsoft.Network/virtualNetworks/virtualNetworkPeerings
+  - Microsoft.Network/azureFirewalls
+  - Microsoft.Network/privateDnsZones
+  - Microsoft.OperationalInsights/workspaces
+  - Microsoft.KeyVault/vaults
+  - Microsoft.Storage/storageAccounts
+  - Microsoft.Storage/storageAccounts/blobServices/containers
+  - Microsoft.ApiManagement/service
+  - Microsoft.CognitiveServices/accounts
+  - Microsoft.DocumentDB/databaseAccounts

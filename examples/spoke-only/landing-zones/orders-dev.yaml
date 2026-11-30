@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../../schemas/landing-zone.schema.json
+apiVersion: azureskies/v1
+kind: LandingZone
+name: orders-dev
+blueprint: corp-app
+environment: dev
+region: swedencentral
+managementGroup: corp
+subscription:
+  create:
+    billingScope: /providers/Microsoft.Billing/billingAccounts/EXAMPLE/billingProfiles/EXAMPLE/invoiceSections/EXAMPLE
+network:
+  addressSpace: 10.20.1.0/24
+owners:
+  - 00000000-0000-0000-0000-000000000201
+tags:
+  Workload: orders

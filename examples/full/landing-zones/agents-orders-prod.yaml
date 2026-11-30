@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../../../schemas/landing-zone.schema.json
+apiVersion: azureskies/v1
+kind: LandingZone
+name: agents-orders-prod
+blueprint: agent-spoke
+environment: prod
+region: swedencentral
+managementGroup: corp
+subscription:
+  existingId: 00000000-0000-0000-0000-000000000302
+network:
+  addressSpace: 10.31.0.0/21
+owners:
+  - 00000000-0000-0000-0000-000000000202
