@@ -10,6 +10,7 @@ from itertools import combinations
 from pathlib import Path
 
 from azs import __version__
+from azs.blueprints import load_blueprints
 from azs.documents import FRAMEWORK_ROOT, Issue, field_path, read
 from azs.layers import load_layers
 
@@ -18,7 +19,9 @@ CONTRACT_FILE = "contracts/platform.yaml"
 PLATFORM_DIR = "platform"
 LANDING_ZONE_DIR = "landing-zones"
 ACCESS_CONTRACT_DIR = "ai/access-contracts"
+BLUEPRINT_DIR = "blueprints"
 GATEWAY_BLUEPRINT = "ai-gateway"
+SMALLEST_NETWORK = 28  # prefix length; a landing zone smaller than this has no room for subnets
 
 
 @dataclass
@@ -28,7 +31,8 @@ class Tenant:
     platform: dict = field(default_factory=dict)  # layer name -> config, for the layers switched on
     landing_zones: dict = field(default_factory=dict)  # file label -> document
     access_contracts: dict = field(default_factory=dict)  # file label -> document
-    blueprints: dict = field(default_factory=dict)  # name -> manifest
+    blueprints: dict = field(default_factory=dict)  # name -> Blueprint, the framework's and the tenant's own
+    broken_blueprints: set = field(default_factory=set)  # names whose errors are already reported
     layers: dict = field(default_factory=dict)  # name -> Layer, in dependency order
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
@@ -38,15 +42,35 @@ class Tenant:
         return not self.errors
 
 
+def workloads(zone):
+    """A landing zone's workloads in apply order, each with its name filled in."""
+    return [
+        {"name": item.get("name", item["blueprint"]), "blueprint": item["blueprint"], "settings": item.get("settings", {})}
+        for item in zone.get("workloads", [])
+    ]
+
+
 def required_zones(blueprint, region):
-    zones = blueprint["requires"].get("privateDnsZones", [])
-    return [zone.replace("{region}", region) for zone in zones]
+    """Private DNS zones one blueprint needs in a region."""
+    return [zone.replace("{region}", region) for zone in blueprint.requires.get("privateDnsZones", [])]
+
+
+def required_zones_of(zone, tenant):
+    """Private DNS zones a landing zone needs for all its workloads, each once."""
+    names = []
+    for workload in workloads(zone):
+        blueprint = tenant.blueprints.get(workload["blueprint"])
+        names += required_zones(blueprint, zone["region"]) if blueprint else []
+    return list(dict.fromkeys(names))
 
 
 def load(root, blueprints_dir=None, layers_dir=None):
-    """Load the tenant repository at `root`. Problems are returned, not raised."""
+    """Load the tenant repository at `root`. Problems are returned, not raised.
+
+    `blueprints_dir` and `layers_dir` are the framework's. The tenant's own
+    blueprints are read from its blueprints/ folder.
+    """
     root = Path(root)
-    blueprints_dir = Path(blueprints_dir or FRAMEWORK_ROOT / "blueprints")
     tenant = Tenant()
     tenant.layers, issues = load_layers(Path(layers_dir or FRAMEWORK_ROOT / "layers"))
     tenant.errors += issues
@@ -58,7 +82,10 @@ def load(root, blueprints_dir=None, layers_dir=None):
     tenant.landing_zones = _load_named(root, LANDING_ZONE_DIR, "landing-zone", tenant)
     tenant.access_contracts = _load_named(root, ACCESS_CONTRACT_DIR, "access-contract", tenant)
     _refuse_unread_files(root, tenant)
-    _load_blueprints(blueprints_dir, tenant)
+    tenant.blueprints, issues, tenant.broken_blueprints = load_blueprints(
+        Path(blueprints_dir or FRAMEWORK_ROOT / BLUEPRINT_DIR), root / BLUEPRINT_DIR
+    )
+    tenant.errors += issues
     if not tenant.landing_zones and not tenant.platform:
         tenant.warnings.append(Issue(LANDING_ZONE_DIR, "", "no landing zones are defined"))
 
@@ -131,22 +158,6 @@ def _refuse_unread_files(root, tenant):
             tenant.errors.append(Issue(label, "", f"nothing reads this file. Only {ACCESS_CONTRACT_DIR}/ is used"))
 
 
-def _load_blueprints(blueprints_dir, tenant):
-    available = sorted(p.parent.name for p in blueprints_dir.glob("*/blueprint.yaml"))
-    for label, zone in tenant.landing_zones.items():
-        name = zone["blueprint"]
-        if name not in available:
-            message = f"no blueprint named {name!r}. Available: {', '.join(available) or 'none'}"
-            tenant.errors.append(Issue(label, "blueprint", message))
-        elif name not in tenant.blueprints:
-            manifest, issues = read(
-                blueprints_dir / name / "blueprint.yaml", f"blueprints/{name}/blueprint.yaml", "blueprint"
-            )
-            tenant.errors += issues
-            if manifest:
-                tenant.blueprints[name] = manifest
-
-
 def _check_contract(tenant):
     for name, zone_id in tenant.contract["privateDns"].get("zoneIds", {}).items():
         if zone_id.rsplit("/", 1)[-1].lower() != name.lower():
@@ -215,24 +226,53 @@ def _check_landing_zone(label, zone, tenant):
         if network.overlaps(hub):
             error("network.addressSpace", f"{network} overlaps the {hub_region} hub {hub}")
 
-    blueprint = tenant.blueprints.get(zone["blueprint"])
-    if not blueprint:
-        return
+    if network.prefixlen > SMALLEST_NETWORK:
+        error("network.addressSpace", f"/{network.prefixlen} is too small: a landing zone needs /{SMALLEST_NETWORK}")
 
-    smallest = blueprint["requires"].get("minAddressSpace")
-    if smallest and network.prefixlen > int(smallest[1:]):
-        message = f"/{network.prefixlen} is too small: blueprint {blueprint['name']!r} needs {smallest}"
-        error("network.addressSpace", message)
+    names, sizes = set(), {}  # sizes: blueprint name -> the network it needs
+    for index, workload in enumerate(workloads(zone)):
+        where = ["workloads", index]
+        if workload["name"] in names:
+            message = f"{workload['name']!r} is already used in this landing zone. Give this workload a `name`"
+            error(field_path(where + ["name"]), message)
+        names.add(workload["name"])
 
-    if contract and "resourceGroupId" not in contract["privateDns"]:
-        listed = contract["privateDns"].get("zoneIds", {})
-        missing = [name for name in required_zones(blueprint, region) if name not in listed]
-        if missing:
-            message = (
-                f"blueprint {blueprint['name']!r} needs private DNS zones that {CONTRACT_FILE} "
-                f"does not provide: {', '.join(missing)}"
-            )
-            error("blueprint", message)
+        blueprint = tenant.blueprints.get(workload["blueprint"])
+        if not blueprint:
+            if workload["blueprint"] not in tenant.broken_blueprints:
+                available = ", ".join(sorted(tenant.blueprints)) or "none"
+                message = f"no blueprint named {workload['blueprint']!r}. Available: {available}"
+                error(field_path(where + ["blueprint"]), message)
+            continue
+        _check_settings_of(workload, blueprint, where, error)
+        if "minAddressSpace" in blueprint.requires:
+            sizes[blueprint.name] = blueprint.requires["minAddressSpace"]
+
+        if contract and "resourceGroupId" not in contract["privateDns"]:
+            listed = contract["privateDns"].get("zoneIds", {})
+            missing = [name for name in required_zones(blueprint, region) if name not in listed]
+            if missing:
+                message = (
+                    f"blueprint {blueprint.name!r} needs private DNS zones that {CONTRACT_FILE} "
+                    f"does not provide: {', '.join(missing)}"
+                )
+                error(field_path(where + ["blueprint"]), message)
+
+    # Workloads do not share address space, so what they need adds up.
+    if sum(2 ** (32 - int(size[1:])) for size in sizes.values()) > network.num_addresses:
+        needs = ", ".join(f"blueprint {name!r} needs {size}" for name, size in sizes.items())
+        error("network.addressSpace", f"/{network.prefixlen} is too small: {needs}")
+
+
+def _check_settings_of(workload, blueprint, where, error):
+    accepted = blueprint.settings
+    for name in workload["settings"]:
+        if name not in accepted:
+            takes = f"takes: {', '.join(accepted)}" if accepted else "takes no settings"
+            error(field_path(where + ["settings", name]), f"unknown setting. Blueprint {blueprint.name!r} {takes}")
+    missing = [name for name, needed in accepted.items() if needed and name not in workload["settings"]]
+    if missing:
+        error(field_path(where + ["settings"]), f"blueprint {blueprint.name!r} needs: {', '.join(missing)}")
 
 
 def _check_landing_zones_together(tenant):
@@ -272,8 +312,8 @@ def _check_access_contracts(tenant):
         for where, zone in (("gateway", gateway), ("consumer", consumer)):
             if not zone:
                 tenant.errors.append(Issue(label, where, f"there is no landing zone {contract[where]!r}"))
-        if gateway and gateway["blueprint"] != GATEWAY_BLUEPRINT:
-            message = f"{gateway['name']!r} does not use the {GATEWAY_BLUEPRINT} blueprint"
+        if gateway and GATEWAY_BLUEPRINT not in [workload["blueprint"] for workload in workloads(gateway)]:
+            message = f"{gateway['name']!r} has no workload with the {GATEWAY_BLUEPRINT} blueprint"
             tenant.errors.append(Issue(label, "gateway", message))
         if contract["gateway"] == contract["consumer"]:
             tenant.errors.append(Issue(label, "consumer", "is the gateway itself"))

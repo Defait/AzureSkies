@@ -4,6 +4,7 @@ apiVersion: azureskies/v1
 kind: Blueprint
 name: agent-spoke
 description: One team's agents, using models through the AI gateway.
+implemented: false # ticket 07
 requires:
   minAddressSpace: /21 # upstream's default size; smaller layouts are untested
   privateDnsZones:
@@ -17,8 +18,7 @@ requires:
     - privatelink.azconfig.io
     - privatelink.{region}.azurecontainerapps.io
     - privatelink.azurecr.io
-workload:
-  implemented: false # ticket 07
+upstream:
   source: https://github.com/Azure/agent-landing-zone
   ref: 0a657358ff6222b1e6301b6f3df19c089ec1019f
   version: v7.5.23

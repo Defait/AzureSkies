@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../schemas/blueprint.schema.json
+# A blueprint kept in the customer's own repository, for resources only they need.
+apiVersion: azureskies/v1
+kind: Blueprint
+name: orders-api
+description: The orders team's API and the resources around it.
+implemented: false # true once it creates resources; until then it is never applied

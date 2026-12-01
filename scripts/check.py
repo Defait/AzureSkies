@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Format, validate and test every module and layer, then test azs. Needs no Azure access.
+"""Format, validate and test every module, layer and blueprint, then test azs. Needs no Azure access.
 
     python scripts/check.py                  # Terraform
     python scripts/check.py --engine tofu    # OpenTofu
@@ -15,7 +15,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CODE_DIRS = ("modules", "layers")
+# examples/ holds blueprints kept in a tenant repository.
+CODE_DIRS = ("modules", "layers", "blueprints", "examples")
+NOT_SOURCE = ("tests", "build")  # build/ is what `azs render` and `azs plan` write
 PIN_FILES = {"terraform": ".terraform-version", "tofu": ".opentofu-version"}
 MINIMUM = (1, 13, 0)  # keep in step with required_version
 
@@ -25,7 +27,7 @@ def module_dirs():
     for name in CODE_DIRS:
         for file in (ROOT / name).rglob("*.tf"):
             relative = file.relative_to(ROOT)
-            if not any(part.startswith(".terraform") or part == "tests" for part in relative.parts):
+            if not any(part.startswith(".terraform") or part in NOT_SOURCE for part in relative.parts):
                 found.add(file.parent)
     return sorted(found)
 

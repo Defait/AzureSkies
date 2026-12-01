@@ -24,3 +24,4 @@ From a hand-written platform contract, vend one landing zone against a minimal f
 - [ ] With `canWriteToHub: false`, nothing is written to the hub. Confirm whether sub-vending can skip reverse peering
 - [ ] A second apply shows no changes
 - [ ] Destroy removes everything the layer created
+- [ ] What the landing zone creates (subscription, network, subnets) reaches its workloads in their `landing_zone` input. Today they get only what its file says

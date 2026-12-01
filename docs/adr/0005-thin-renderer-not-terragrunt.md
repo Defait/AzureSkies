@@ -7,3 +7,5 @@ A small Python tool (`azs`) validates tenant YAML and turns it, with the contrac
 ## Consequences
 
 We maintain ordering and source fetching ourselves. Revisit if the number of layers or cross-layer dependencies grows enough that we are rebuilding Terragrunt.
+
+Revisited on 2026-12-01: workloads are not a fixed list. [ADR 0006](0006-workloads-are-folders-of-terraform.md) keeps the tool and makes it run them without knowing them.

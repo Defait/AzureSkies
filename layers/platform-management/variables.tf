@@ -1,4 +1,4 @@
-# Written by `azs render`. Change the two together.
+# azs gives a layer the inputs it declares. azs/inputs.py lists what it can give.
 
 variable "tenant" {
   description = "The tenant being deployed."

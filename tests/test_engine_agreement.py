@@ -13,7 +13,9 @@ from pathlib import Path
 
 import yaml
 
+from azs.blueprints import load_blueprints
 from azs.render import render
+from azs.runs import plan_runs
 from azs.tenant import load
 from support import CONTRACT, EXAMPLE, FULL_EXAMPLE, ROOT, TenantCase
 
@@ -148,19 +150,39 @@ class EngineAgreement(TenantCase):
         shown = self.engine(directory, "show", "-json", "plan.bin")
         return {k: v["value"] for k, v in json.loads(shown.stdout)["planned_values"]["outputs"].items()}
 
-    def test_every_rendered_run_reaches_its_layer_intact(self):
-        planned = set()
+    def test_every_rendered_run_reaches_its_terraform_intact(self):
+        layers, blueprints = set(), set()
         for example in (EXAMPLE, FULL_EXAMPLE):
             out = self.tmp / example.name
-            render(load(example), out)
-            for path in sorted(out.rglob("terraform.tfvars.json")):
-                run = path.parent.relative_to(out).as_posix()
-                layer = run.split("/")[0]
-                with self.subTest(f"{example.name}: {run}"):
-                    values = json.loads(path.read_text(encoding="utf-8"))
-                    self.assert_survives(values, self.outputs(self.layers / layer, values)["inputs"], layer)
-                    planned.add(layer)
-        self.assertEqual(planned, {p.name for p in self.layers.iterdir()}, "an example is needed for each layer")
+            tenant = load(example)
+            render(tenant, out)
+            for run in plan_runs(tenant):
+                path = out / run.id / "terraform.tfvars.json"
+                if not path.is_file():
+                    continue
+                values = json.loads(path.read_text(encoding="utf-8"))
+                with self.subTest(f"{example.name}: {run.id}"):
+                    if run.layer:
+                        kept = self.outputs(self.layers / run.layer, values)["inputs"]
+                        self.assert_survives(values, kept, run.layer)
+                        layers.add(run.layer)
+                    else:
+                        # A blueprint's types are its own, so only what azs promises is checked:
+                        # the plan works and no value was written that the blueprint does not declare.
+                        self.outputs(self.blueprint_copy(tenant.blueprints[run.blueprint]), values)
+                        blueprints.add(run.blueprint)
+        self.assertEqual(layers, {p.name for p in self.layers.iterdir()}, "an example is needed for each layer")
+        own = {b.name for b in load_blueprints(ROOT / "blueprints")[0].values() if not b.upstream}
+        self.assertLessEqual(own, blueprints, "an example is needed for each blueprint that holds Terraform")
+        self.assertIn("orders-api", blueprints, "the tenant's own blueprint was not planned")
+
+    def blueprint_copy(self, blueprint):
+        copy = self.tmp / "blueprints" / blueprint.name
+        if not copy.exists():
+            shutil.copytree(blueprint.folder, copy, ignore=shutil.ignore_patterns(".terraform*", "backend.tf"))
+            done = self.engine(copy, "init", "-backend=false", "-input=false")
+            self.assertEqual(done.returncode, 0, done.stderr)
+        return copy
 
     def test_the_rendered_contract_is_accepted_by_both(self):
         render(load(self.root), self.tmp / "out")

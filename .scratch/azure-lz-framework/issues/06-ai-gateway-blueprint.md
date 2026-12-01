@@ -19,6 +19,7 @@ The blueprint's requirements and pin exist, and `azs runs` lists its stacks. Fet
 ## Done when
 
 - [ ] Blueprint manifest declares address space, DNS zones, region list and policy exemptions
+- [ ] A landing zone can give the gateway settings. An upstream blueprint takes none today
 - [ ] The gateway deploys into a vended landing zone and a model call succeeds through it
 - [ ] How upstream's own `bootstrap` stack and backend fit ours is decided
 - [ ] Checked whether issue 184 of the Bicep accelerator (JWT identity not bound to subscription ownership) applies to this Terraform, with the result written down

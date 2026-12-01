@@ -35,6 +35,7 @@ def _parser():
 
     commands.add_parser("validate", parents=[tenant], help="check every configuration file")
     commands.add_parser("runs", parents=[tenant], help="list what has to be applied, in order")
+    commands.add_parser("blueprints", parents=[tenant], help="list what a landing zone can hold, with settings")
     rendering = commands.add_parser("render", parents=[tenant], help="write each run's variable and state files")
     rendering.add_argument("--out", type=Path, help="output folder (default: <tenant>/build)")
     rendering.add_argument("--run", action="append", metavar="ID", help="only this run; repeatable")
@@ -62,6 +63,7 @@ def main(argv=None):
     handler = {
         "validate": _validate,
         "runs": _runs,
+        "blueprints": _blueprints,
         "render": _render,
         "plan": _plan,
         "apply": _apply,
@@ -122,6 +124,30 @@ def _runs(options):
     return _report(options, tenant, {"runs": [asdict(run) for run in runs]}, lines)
 
 
+def _blueprints(options):
+    tenant = load(options.tenant)
+    found = [
+        {
+            "name": blueprint.name,
+            "from": "this repository" if blueprint.local else "framework",
+            "implemented": blueprint.implemented,
+            "settings": {name: "required" if needed else "optional" for name, needed in blueprint.settings.items()},
+            "requires": blueprint.requires,
+            "upstream": blueprint.upstream,
+        }
+        for blueprint in sorted(tenant.blueprints.values(), key=lambda b: b.name)
+    ]
+    width = max((len(item["name"]) for item in found), default=0)
+    lines = []
+    for item in found:
+        state = "ready" if item["implemented"] else "skeleton"
+        settings = ", ".join(name + ("*" if kind == "required" else "") for name, kind in item["settings"].items())
+        lines.append(f"{item['name'].ljust(width)}  {state.ljust(8)}  {item['from'].ljust(15)}  {settings or '-'}")
+    if any("required" in item["settings"].values() for item in found):
+        lines.append("* has no default, so the landing zone file must set it")
+    return _report(options, tenant, {"blueprints": found}, lines)
+
+
 def _render(options):
     tenant = load(options.tenant)
     files, skipped = [], []
@@ -134,7 +160,7 @@ def _render(options):
         for run in runs:
             if options.run and run.id not in options.run:
                 continue
-            if run.layer is None or run.blocked:
+            if run.stack or run.blocked:
                 reason = run.blocked or "upstream stack not implemented yet"
                 skipped.append({"run": run.id, "reason": reason})
 

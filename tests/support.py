@@ -21,6 +21,21 @@ GATEWAY = "landing-zones/ai-gateway-prod.yaml"
 AGENTS = "landing-zones/agents-orders-prod.yaml"
 ACCESS = "ai/access-contracts/orders-assistant.yaml"
 
+BACKEND = 'terraform {\n  backend "azurerm" {}\n}\n'
+TAGS_ONLY = 'variable "tags" {\n  type    = map(string)\n  default = {}\n}\n'
+
+
+def write_blueprint(directory, name, manifest="", terraform=TAGS_ONLY, backend=BACKEND):
+    """Write blueprints/<name>/ under `directory`. Empty `terraform` or `backend` leaves that file out."""
+    folder = Path(directory) / "blueprints" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    head = f"apiVersion: azureskies/v1\nkind: Blueprint\nname: {name}\ndescription: test\nimplemented: false\n"
+    (folder / "blueprint.yaml").write_text(head + manifest, encoding="utf-8")
+    for file, text in (("main.tf", terraform), ("backend.tf", backend)):
+        if text:
+            (folder / file).write_text(text, encoding="utf-8")
+    return folder
+
 
 class TenantCase(unittest.TestCase):
     example = EXAMPLE

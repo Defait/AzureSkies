@@ -1,5 +1,5 @@
 from azs.tenant import load
-from support import CONTRACT, DEV, PROD, TENANT, TenantCase
+from support import CONTRACT, DEV, PROD, TENANT, TenantCase, write_blueprint
 
 
 def set_value(*path, value):
@@ -111,8 +111,8 @@ class CrossReferences(TenantCase):
         self.assert_error(PROD, "managementGroup", "Known: corp, online")
 
     def test_unknown_blueprint(self):
-        self.edit(PROD, set_value("blueprint", value="../corp-app"))
-        self.assert_error(PROD, "blueprint", "Available: agent-spoke, ai-gateway, corp-app")
+        self.edit(PROD, set_value("workloads", value=[{"blueprint": "../storage"}]))
+        self.assert_error(PROD, "workloads[0].blueprint", "Available: agent-spoke, ai-gateway, orders-api, storage")
 
     def test_same_existing_subscription_twice(self):
         self.edit(DEV, set_value("subscription", value={"existingId": "00000000-0000-0000-0000-000000000101"}))
@@ -158,15 +158,14 @@ class BlueprintRequirements(TenantCase):
 
     def setUp(self):
         super().setUp()
-        self.blueprints = self.tmp / "blueprints"
-        manifest = (
-            "apiVersion: azureskies/v1\nkind: Blueprint\nname: needy\ndescription: test\n"
-            f"requires:\n  minAddressSpace: /22\n  privateDnsZones: [{self.ZONE}]\n"
+        # A stand-in for the framework's blueprints.
+        self.blueprints = self.tmp / "framework" / "blueprints"
+        write_blueprint(
+            self.tmp / "framework", "needy", f"requires:\n  minAddressSpace: /22\n  privateDnsZones: [{self.ZONE}]\n"
         )
-        (self.blueprints / "needy").mkdir(parents=True)
-        (self.blueprints / "needy" / "blueprint.yaml").write_text(manifest, encoding="utf-8")
+        write_blueprint(self.tmp / "framework", "roomy", "requires:\n  minAddressSpace: /22\n")
         (self.root / DEV).unlink()
-        self.edit(PROD, set_value("blueprint", value="needy"))
+        self.edit(PROD, set_value("workloads", value=[{"blueprint": "needy"}]))
         self.edit(PROD, set_value("network", "addressSpace", value="10.20.0.0/22"))
 
     def test_met_through_the_shared_resource_group(self):
@@ -178,7 +177,7 @@ class BlueprintRequirements(TenantCase):
 
     def test_dns_zone_not_provided(self):
         self.edit(CONTRACT, remove("privateDns", "resourceGroupId"))
-        self.assert_error(PROD, "blueprint", self.ZONE, blueprints_dir=self.blueprints)
+        self.assert_error(PROD, "workloads[0].blueprint", self.ZONE, blueprints_dir=self.blueprints)
 
     def test_dns_zone_listed_individually(self):
         self.edit(CONTRACT, remove("privateDns", "resourceGroupId"))
@@ -186,7 +185,18 @@ class BlueprintRequirements(TenantCase):
         self.edit(CONTRACT, set_value("privateDns", "zoneIds", value={self.ZONE: zone_id}))
         self.assert_valid(blueprints_dir=self.blueprints)
 
-    def test_the_shipped_corp_app_minimum(self):
-        self.edit(PROD, set_value("blueprint", value="corp-app"))
+    def test_workloads_need_room_together(self):
+        self.edit(PROD, set_value("workloads", value=[{"blueprint": "needy"}, {"blueprint": "roomy"}]))
+        self.assert_error(
+            PROD,
+            "network.addressSpace",
+            "/22 is too small: blueprint 'needy' needs /22, blueprint 'roomy' needs /22",
+            blueprints_dir=self.blueprints,
+        )
+        self.edit(PROD, set_value("network", "addressSpace", value="10.20.0.0/21"))
+        self.assert_valid(blueprints_dir=self.blueprints)
+
+    def test_an_empty_landing_zone_has_a_smallest_network(self):
+        self.edit(PROD, remove("workloads"))
         self.edit(PROD, set_value("network", "addressSpace", value="10.20.0.0/29"))
-        self.assert_error(PROD, "network.addressSpace", "needs /28")
+        self.assert_error(PROD, "network.addressSpace", "a landing zone needs /28")

@@ -2,7 +2,6 @@
 apiVersion: azureskies/v1
 kind: LandingZone
 name: orders-dev
-blueprint: corp-app
 environment: dev
 region: swedencentral
 managementGroup: corp

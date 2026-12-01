@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-Design approved 2026-11-30. Work is tracked in [issues](issues/).
+Design approved 2026-11-30. How workloads are added was changed on 2026-12-01 ([ADR 0006](../../docs/adr/0006-workloads-are-folders-of-terraform.md)). Work is tracked in [issues](issues/).
 
 Terms in this spec are defined in [CONTEXT.md](../../CONTEXT.md). Decisions are in [docs/adr](../../docs/adr/).
 
@@ -14,7 +14,7 @@ Standing up an enterprise Azure estate means stitching together separate Microso
 
 1. One framework that builds a whole hub-spoke platform, or only adds spokes to an existing one.
 2. Everything a person normally changes is YAML. Agents do the rest through the same files and one command-line tool.
-3. Workload types compose: a new one is added without editing the platform layers.
+3. Workload types compose: a new one is added as a folder, without editing the tool or the other layers.
 4. First AI workload set follows [Foundry Citadel](https://github.com/Azure-Samples/foundry-citadel-platform): an AI gateway plus agent spokes.
 5. Usable across many customer tenants, each pinned to a framework version.
 
@@ -36,7 +36,7 @@ Standing up an enterprise Azure estate means stitching together separate Microso
 
 ## How it composes
 
-Three ideas: **layers** (what gets applied), **contracts** (what one layer tells the next), **blueprints** (what kind of workload a landing zone holds).
+Three ideas: **layers** (what gets applied), **contracts** (what one layer tells the next), **blueprints** (the kinds of workload a landing zone can hold).
 
 ```
 bootstrap            state storage, deployment identities, GitHub OIDC
@@ -47,10 +47,11 @@ platform-governance  /                    |
                                           v
                           landing-zone (one per subscription)
                                           |
+                    its workloads, in the order its file lists them
             +-----------------------------+-----------------------+
             v                             v                       v
-    blueprint: corp-app        blueprint: ai-gateway    blueprint: agent-spoke
-                                          |                       ^
+    blueprint: storage,        blueprint: ai-gateway    blueprint: agent-spoke
+    or one of the tenant's                |                       ^
                                  publishes GATEWAY CONTRACT       |
                                           +---- access contract --+
 ```
@@ -90,24 +91,40 @@ When `canWriteToHub` is false the framework cannot create reverse peering, firew
 
 ## Blueprints
 
-A blueprint is a folder with a manifest and a renderer:
+A blueprint is a folder: a manifest, and either ordinary Terraform or the pin of an upstream repository that holds it. The framework's blueprints are shared by every tenant. A tenant repository can hold its own in `blueprints/`, for resources only that customer needs.
 
 ```yaml
+# blueprints/storage/blueprint.yaml, beside its *.tf files
+name: storage
+implemented: false
+requires:
+  privateDnsZones: [privatelink.blob.core.windows.net]
+```
+
+```yaml
+# blueprints/ai-gateway/blueprint.yaml, with no Terraform of its own
 name: ai-gateway
-source: github.com/Azure/terraform-ai-gateway-landing-zone
-ref: 31ab0fa5635b5ec87098e7809082ab6af8be0328   # v1.0.3
+implemented: false
 requires:
   minAddressSpace: /22
   privateDnsZones: [privatelink.openai.azure.com, privatelink.vaultcore.azure.net]   # excerpt
-  policyExemptions: [Deny-Apim-Sku-Vnet]       # only for v2 API Management SKUs
-publishes: GatewayContract
+upstream:
+  source: https://github.com/Azure/terraform-ai-gateway-landing-zone
+  ref: 31ab0fa5635b5ec87098e7809082ab6af8be0328
+  version: v1.0.3
+  stacks: [identity, network, app-hosting, platform, gateway-config, llm-backend-onboarding]
 ```
 
-`requires` is checked before anything is planned, and is satisfied by the platform layers or turned into platform team requests.
+- **Inputs:** `azs` gives a blueprint's Terraform each of these variables that it declares: `tenant`, `platform_contract`, `landing_zone`, `workload`, `tags`.
+- **Settings:** every other variable is a setting, set per workload in the landing zone file. They are declared nowhere else. `azs` checks their names and which are required; the engine checks types and values at plan.
+- **Requirements:** `requires` is checked before anything is planned, and is satisfied by the platform layers or turned into platform team requests. Across a landing zone's workloads, address space is summed and DNS zones are merged.
+- Policy exemptions and a published contract (the gateway's) are not in the manifest yet; they come with slices 5 and 6.
+
+A landing zone with no workloads is the plain application landing zone.
 
 | Blueprint | Built on | Notes |
 |---|---|---|
-| `corp-app` | landing zone only | The plain application landing zone |
+| `storage` | Terraform in its folder | A skeleton, and the one to copy |
 | `ai-gateway` | [terraform-ai-gateway-landing-zone](https://github.com/Azure/terraform-ai-gateway-landing-zone), `alz_spoke` mode | Expects a vended, already peered network |
 | `agent-spoke` | [agent-landing-zone](https://github.com/Azure/agent-landing-zone) `infra/terraform` | Highest integration risk, see Risks |
 
@@ -136,7 +153,8 @@ tenant.yaml                 # tenant id, short name, regions, framework version,
 platform/                   # management.yaml, connectivity.yaml, governance.yaml:
                             # a file switches its layer on; none of them means spoke-only
 contracts/platform.yaml     # hand-written when the platform is not ours, published otherwise
-landing-zones/<name>.yaml
+landing-zones/<name>.yaml   # one landing zone and the workloads in it
+blueprints/<name>/          # optional: blueprints of the tenant's own, as Terraform
 ai/access-contracts/<use-case>.yaml
                             # gateway settings (ai/gateway.yaml) are designed in slice 6
 .github/workflows/          # thin callers of the framework's reusable workflows
@@ -148,7 +166,6 @@ AGENTS.md
 apiVersion: azureskies/v1
 kind: LandingZone
 name: ai-gateway-prod
-blueprint: ai-gateway
 environment: prod
 region: swedencentral
 managementGroup: corp
@@ -156,6 +173,11 @@ subscription: { existingId: 00000000-0000-0000-0000-000000000000 }   # or create
 network: { addressSpace: 10.20.4.0/22 }
 owners: [<entra-group-object-id>]
 budget: { monthlyAmount: 5000, alertEmails: [platform@example.com] }
+workloads:                       # in apply order; leave out for an empty landing zone
+  - blueprint: ai-gateway
+  - blueprint: storage
+    name: audit-logs             # needed only when a blueprint is used twice
+    settings: { replication: GRS }
 ```
 
 Every kind has a published JSON Schema.
@@ -169,6 +191,7 @@ Every kind has a published JSON Schema.
 | `azs init` | Creates a tenant repository from the framework's template |
 | `azs validate` | Schema, address overlap, blueprint requirements, region support, references between files |
 | `azs runs` | Every run for the tenant, in order, with what each needs |
+| `azs blueprints` | Every blueprint a landing zone can hold, where it comes from, and its settings |
 | `azs render` | Tenant YAML and contracts to `tfvars.json` and state settings per run |
 | `azs plan` | Plans one run and fails if it destroys a protected resource |
 | `azs apply` | Plans, checks and applies one run. Refuses skeletons |
@@ -178,7 +201,7 @@ Every kind has a published JSON Schema.
 
 All commands support `--json`. Fetching upstream sources at their pins comes with slices 6 and 7.
 
-- A run is one layer, or one upstream stack, applied to one subject, with its own state key. `azs runs` replaces an orchestration tool.
+- A run is one layer, blueprint or upstream stack, applied to one subject, with its own state key. `azs runs` replaces an orchestration tool. It finds layers by their `scope` and workloads in the landing zone files, so adding either changes nothing in `azs`.
 - State: one Azure Storage account per tenant, Entra authentication, blob versioning.
 - Identities: separate plan and apply identities, federated to GitHub with OIDC. No stored Azure secrets. A private framework needs a read token.
 - Contracts travel as files, so a workload identity never needs to read platform state.
@@ -204,6 +227,7 @@ Reordered on 2026-11-30: the user asked for the scaffolding before any deploymen
 1. Repo skeleton, toolchain, CI static checks on both engines.
 2. Schemas, `azs validate` and `azs render`.
 - **Scaffolding** (ticket 09): every layer and blueprint registered and wired end to end, creating nothing; run order, plan guard, tenant template, workflows, skills.
+- **Restructure** (ticket 10, 2026-12-01): blueprints hold their own Terraform, landing zones list workloads, and `azs` runs both without naming them.
 3. **Tracer bullet:** spoke-only. Hand-written platform contract, vend one landing zone against a minimal fixture hub in the test tenant.
 4. Bootstrap, OIDC, reusable workflows, tenant repository template.
 5. Platform layers that publish the same contract slice 3 consumed.
@@ -234,3 +258,5 @@ Reordered on 2026-11-30: the user asked for the scaffolding before any deploymen
 ## Not verified
 
 No module has been planned or applied. Upstream behaviour above comes from reading repositories and documentation.
+
+No blueprint with an Azure provider has been planned. Whether `azs plan --offline` then needs an Azure sign-in is unknown.

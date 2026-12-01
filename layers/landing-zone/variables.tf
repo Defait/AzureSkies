@@ -1,4 +1,4 @@
-# These are written by `azs render`. Change the two together.
+# azs gives a layer the inputs it declares. azs/inputs.py lists what it can give.
 
 variable "platform_contract" {
   description = "The platform contract. modules/platform-contract checks it."

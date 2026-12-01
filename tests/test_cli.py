@@ -60,6 +60,10 @@ class Cli(CliCase):
                 "landing-zone/orders-dev/terraform.tfvars.json",
                 "landing-zone/orders-prod/backend.tfbackend",
                 "landing-zone/orders-prod/terraform.tfvars.json",
+                "workload/orders-prod/orders-api/backend.tfbackend",
+                "workload/orders-prod/orders-api/terraform.tfvars.json",
+                "workload/orders-prod/storage/backend.tfbackend",
+                "workload/orders-prod/storage/terraform.tfvars.json",
             ],
         )
         values = self.values("landing-zone/orders-prod")
@@ -71,6 +75,31 @@ class Cli(CliCase):
         self.assertEqual(values["platform_contract"]["kind"], "PlatformContract")
         self.assertNotIn("budget", self.values("landing-zone/orders-dev")["landing_zone"])
         self.assertEqual(self.values("bootstrap")["state"]["container"], "tfstate")
+
+    def test_a_workload_gets_the_inputs_it_declares_and_its_settings(self):
+        self.render()
+        values = self.values("workload/orders-prod/storage")
+        self.assertEqual(sorted(values), ["containers", "landing_zone", "replication", "tags", "workload"])
+        self.assertEqual(values["workload"], {"name": "storage", "blueprint": "storage"})
+        self.assertEqual((values["replication"], values["containers"]), ("GRS", ["invoices", "exports"]))
+        self.assertNotIn("workloads", values["landing_zone"])
+        self.assertEqual(
+            sorted(self.values("workload/orders-prod/orders-api")),
+            ["landing_zone", "plan_sku", "platform_contract", "tags"],
+        )
+        zones = self.values("landing-zone/orders-prod")["required_private_dns_zones"]
+        self.assertEqual(zones, ["privatelink.blob.core.windows.net"])
+
+    def test_blueprints_lists_settings_and_where_each_comes_from(self):
+        code, out = self.run_azs("blueprints", self.root, "--json")
+        found = {item["name"]: item for item in json.loads(out)["blueprints"]}
+        self.assertEqual(code, 0)
+        self.assertEqual(sorted(found), ["agent-spoke", "ai-gateway", "orders-api", "storage"])
+        self.assertEqual(found["orders-api"]["from"], "this repository")
+        self.assertEqual(found["orders-api"]["settings"], {"plan_sku": "required", "always_on": "optional"})
+        self.assertEqual(found["ai-gateway"]["upstream"]["version"], "v1.0.3")
+        _, text = self.run_azs("blueprints", self.root)
+        self.assertIn("plan_sku*", text)
 
     def test_each_run_has_its_own_state_key(self):
         self.render()
@@ -133,7 +162,7 @@ class CliFull(CliCase):
         code, result = self.render()
         self.assertEqual(code, 0)
         skipped = {item["run"]: item["reason"] for item in result["skipped"]}
-        self.assertIn("workload/ai-gateway-prod/identity", skipped)
+        self.assertIn("workload/ai-gateway-prod/ai-gateway/identity", skipped)
         self.assertEqual(self.values("platform-connectivity")["config"]["subscriptionId"][-2:], "aa")
         self.assertNotIn("kind", self.values("platform-connectivity")["config"])
         zones = self.values("landing-zone/agents-orders-prod")["required_private_dns_zones"]

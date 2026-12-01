@@ -17,5 +17,6 @@ Azure landing zone configuration for one tenant, built on AzureSkies {{framework
 | `tenant.yaml` | Tenant ID, framework version, regions, state storage |
 | `platform/*.yaml` | Platform layers the framework runs. Absent when someone else runs the platform |
 | `contracts/platform.yaml` | What landing zones need to know about the platform |
-| `landing-zones/<name>.yaml` | One landing zone each |
+| `landing-zones/<name>.yaml` | One landing zone each, with the workloads deployed into it |
+| `blueprints/<name>/` | Workload types of your own, as Terraform. See [its README](blueprints/README.md) |
 | `ai/access-contracts/<name>.yaml` | One consumer's access to the AI gateway |

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from azs.documents import read
+from azs.blueprints import load_blueprints
 from azs.layers import load_layers
 from azs.runs import plan_runs
 from azs.tenant import load
@@ -35,11 +35,10 @@ class Registry(unittest.TestCase):
             if layer.config:
                 self.assertTrue((ROOT / "schemas" / f"{layer.name}.schema.json").is_file(), layer.name)
 
-    def test_blueprints_are_valid_and_pinned(self):
-        for path in (ROOT / "blueprints").glob("*/blueprint.yaml"):
-            manifest, issues = read(path, path.parent.name, "blueprint")
-            self.assertEqual([str(i) for i in issues], [])
-            self.assertEqual(manifest["name"], path.parent.name)
+    def test_every_blueprint_folder_is_valid(self):
+        blueprints, issues, _ = load_blueprints(ROOT / "blueprints")
+        self.assertEqual([str(i) for i in issues], [])
+        self.assertEqual(sorted(blueprints), sorted(p.name for p in (ROOT / "blueprints").iterdir() if p.is_dir()))
 
     def test_circles_and_unknown_needs_are_reported(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -65,7 +64,22 @@ def by_id(path):
 
 class Runs(unittest.TestCase):
     def test_spoke_only_has_no_platform_runs(self):
-        self.assertEqual(list(by_id(EXAMPLE)), ["bootstrap", "landing-zone/orders-dev", "landing-zone/orders-prod"])
+        self.assertEqual(
+            list(by_id(EXAMPLE)),
+            [
+                "bootstrap",
+                "landing-zone/orders-dev",
+                "landing-zone/orders-prod",
+                "workload/orders-prod/storage",
+                "workload/orders-prod/orders-api",
+            ],
+        )
+
+    def test_workloads_follow_their_landing_zone_in_the_order_listed(self):
+        runs = by_id(EXAMPLE)
+        self.assertEqual(runs["workload/orders-prod/storage"].needs, ("landing-zone/orders-prod",))
+        self.assertEqual(runs["workload/orders-prod/orders-api"].needs, ("workload/orders-prod/storage",))
+        self.assertEqual(runs["workload/orders-prod/orders-api"].blueprint, "orders-api")
 
     def test_every_run_follows_what_it_needs(self):
         order = list(by_id(FULL_EXAMPLE))
@@ -77,11 +91,12 @@ class Runs(unittest.TestCase):
         runs = by_id(FULL_EXAMPLE)
         self.assertEqual(list(runs)[:4], ["bootstrap", *PLATFORM])
         self.assertEqual(list(runs["landing-zone/ai-gateway-prod"].needs), PLATFORM)
-        self.assertEqual(runs["workload/ai-gateway-prod/identity"].needs, ("landing-zone/ai-gateway-prod",))
-        self.assertEqual(runs["workload/ai-gateway-prod/network"].needs, ("workload/ai-gateway-prod/identity",))
+        gateway = "workload/ai-gateway-prod/ai-gateway"
+        self.assertEqual(runs[f"{gateway}/identity"].needs, ("landing-zone/ai-gateway-prod",))
+        self.assertEqual(runs[f"{gateway}/network"].needs, (f"{gateway}/identity",))
         self.assertEqual(
             runs["access-contract/orders-assistant"].needs,
-            ("workload/ai-gateway-prod/llm-backend-onboarding", "workload/agents-orders-prod/infra-terraform"),
+            (f"{gateway}/llm-backend-onboarding", "workload/agents-orders-prod/agent-spoke/infra-terraform"),
         )
 
     def test_nothing_is_implemented_yet(self):
@@ -96,6 +111,6 @@ class BlockedRuns(TenantCase):
         runs = by_id(self.root)
         self.assertEqual(runs["platform-governance"].blocked, "")
         self.assertIn("platform contract", runs["landing-zone/ai-gateway-prod"].blocked)
-        self.assertIn("waiting for", runs["workload/ai-gateway-prod/identity"].blocked)
+        self.assertIn("platform contract", runs["workload/ai-gateway-prod/ai-gateway/identity"].blocked)
         self.assertIn("waiting for", runs["access-contract/orders-assistant"].blocked)
         json.dumps([run.blocked for run in runs.values()])

@@ -1,16 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Blueprint",
+  "description": "A type of workload. Its Terraform is in the same folder, unless `upstream` says where it is. Its settings are the variables that Terraform declares.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "name", "description", "requires"],
+  "required": ["apiVersion", "kind", "name", "description", "implemented"],
   "properties": {
     "apiVersion": { "const": "azureskies/v1" },
     "kind": { "const": "Blueprint" },
     "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Matches the folder name." },
     "description": { "type": "string" },
+    "implemented": { "type": "boolean", "description": "false: creates nothing and is never applied." },
     "requires": {
       "type": "object",
+      "description": "What the workload needs from its landing zone and the platform.",
       "additionalProperties": false,
       "properties": {
         "minAddressSpace": {
@@ -26,13 +29,12 @@
         }
       }
     },
-    "workload": {
+    "upstream": {
       "type": "object",
-      "description": "What is deployed into the landing zone, from an upstream repository.",
+      "description": "An upstream repository that holds the Terraform, in place of Terraform in this folder.",
       "additionalProperties": false,
-      "required": ["implemented", "source", "ref", "version", "stacks"],
+      "required": ["source", "ref", "version", "stacks"],
       "properties": {
-        "implemented": { "type": "boolean" },
         "source": { "type": "string", "pattern": "^https://github\\.com/[^/]+/[^/]+$", "description": "A GitHub repository URL." },
         "ref": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "A full commit SHA, so the code cannot move." },
         "version": { "type": "string", "description": "The release that SHA is, for people." },

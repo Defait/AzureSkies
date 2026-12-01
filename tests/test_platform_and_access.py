@@ -90,4 +90,4 @@ class AccessContracts(FullCase):
 
     def test_a_region_specific_zone_is_asked_for_by_region(self):
         self.edit(CONTRACT, remove("privateDns", "resourceGroupId"))
-        self.assert_error(AGENTS, "blueprint", "privatelink.swedencentral.azurecontainerapps.io")
+        self.assert_error(AGENTS, "workloads[0].blueprint", "privatelink.swedencentral.azurecontainerapps.io")

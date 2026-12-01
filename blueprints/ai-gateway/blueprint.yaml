@@ -4,6 +4,7 @@ apiVersion: azureskies/v1
 kind: Blueprint
 name: ai-gateway
 description: The gateway in front of models and tools, Citadel's Governance Hub.
+implemented: false # ticket 06
 requires:
   minAddressSpace: /22 # upstream needs this to fit its App Service Environment subnet
   privateDnsZones:
@@ -20,8 +21,7 @@ requires:
     - privatelink.monitor.azure.com
     - privatelink.azure-api.net
     - privatelink.redis.azure.net
-workload:
-  implemented: false # ticket 06
+upstream:
   source: https://github.com/Azure/terraform-ai-gateway-landing-zone
   ref: 31ab0fa5635b5ec87098e7809082ab6af8be0328
   version: v1.0.3

@@ -80,7 +80,7 @@ class NewTenant(unittest.TestCase):
     def test_skills_have_a_name_and_a_description(self):
         self.create("spoke-only")
         skills = list((self.root / ".claude" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(skills), 5)
+        self.assertEqual(len(skills), 6)
         for path in skills:
             front = yaml.safe_load(re.split(r"^---$", path.read_text(encoding="utf-8"), flags=re.M)[1])
             self.assertEqual(front["name"], path.parent.name)

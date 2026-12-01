@@ -2,7 +2,6 @@
 apiVersion: azureskies/v1
 kind: LandingZone
 name: orders-prod
-blueprint: corp-app
 environment: prod
 region: swedencentral
 managementGroup: corp
@@ -17,3 +16,11 @@ budget:
   alertEmails: [platform@example.com]
 tags:
   Workload: orders
+workloads:
+  - blueprint: storage # from the framework
+    settings:
+      replication: GRS
+      containers: [invoices, exports]
+  - blueprint: orders-api # from blueprints/ in this repository
+    settings:
+      plan_sku: P1v3

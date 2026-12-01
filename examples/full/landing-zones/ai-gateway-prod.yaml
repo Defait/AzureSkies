@@ -2,7 +2,6 @@
 apiVersion: azureskies/v1
 kind: LandingZone
 name: ai-gateway-prod
-blueprint: ai-gateway
 environment: prod
 region: swedencentral
 managementGroup: corp
@@ -15,3 +14,5 @@ owners:
 budget:
   monthlyAmount: 5000
   alertEmails: [platform@example.com]
+workloads:
+  - blueprint: ai-gateway
